@@ -1,5 +1,8 @@
+import Stripe from "stripe";
+import request from "supertest";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { categories, orders, payments, products, users } from "../src/config/database.js";
+import { createApp } from "../src/create-app.js";
 import type { ProductDoc, UserDoc } from "../src/types.js";
 import { buy, call, fake, makeCategory, makeProduct, makeUser, openPayment, start } from "./helpers.js";
 
@@ -95,9 +98,21 @@ describe("a payment", () => {
     expect((await orderOf(tran))!.paymentStatus).toBe("paid");
   });
 
-  it("ignores unknown transactions and unsigned webhooks", async () => {
+  it("ignores unknown transactions", async () => {
     expect((await call("get", "/payments/stripe/return?tran_id=TXN-NOPE")).headers.location).toContain("/payment/failed");
-    expect((await call("post", "/payments/stripe/webhook", null, { type: "checkout.session.completed" })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("listens to webhooks only when Stripe signed them", async () => {
+    const { tran } = await openPayment(buyer, { productId: product._id.toString() });
+    fake.says = { state: "paid" };
+    const body = JSON.stringify({ id: "evt_1", object: "event", type: "checkout.session.completed", data: { object: { client_reference_id: tran } } });
+    const send = (signature?: string) =>
+      request(createApp()).post("/api/v1/payments/stripe/webhook").set({ "Content-Type": "application/json", ...(signature && { "Stripe-Signature": signature }) }).send(body);
+    expect((await send()).status).toBe(400);
+    expect((await send(Stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_someone_else" }))).status).toBe(400);
+    expect((await orderOf(tran))!.paymentStatus).toBe("unpaid");
+    expect((await send(Stripe.webhooks.generateTestHeaderString({ payload: body, secret: "whsec_test" }))).status).toBe(200);
+    expect((await orderOf(tran))!.paymentStatus).toBe("paid");
   });
 
   it("can't be marked as paid by an admin", async () => {

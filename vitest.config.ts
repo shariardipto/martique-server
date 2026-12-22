@@ -15,8 +15,9 @@ export default defineConfig({
       OPENROUTER_API_KEY: "",
       SSLCOMMERZ_STORE_ID: "",
       SSLCOMMERZ_STORE_PASSWORD: "",
-      STRIPE_SECRET_KEY: "",
-      STRIPE_WEBHOOK_SECRET: "",
+      // Only good enough to check signatures with.
+      STRIPE_SECRET_KEY: "sk_test_none",
+      STRIPE_WEBHOOK_SECRET: "whsec_test",
     },
   },
 });

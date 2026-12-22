@@ -4,7 +4,6 @@ import { z } from "zod";
 import { payments } from "../../config/database.js";
 import { env } from "../../config/env.js";
 import { readStripeWebhook } from "../../integrations/stripe.js";
-import { badRequest } from "../../lib/api-error.js";
 import { contains, listQuery, paginate } from "../../lib/list.js";
 import { verifyAdmin } from "../../middleware/auth.js";
 import type { PaymentDoc } from "../../types.js";
@@ -38,13 +37,7 @@ paymentCallbacks.post("/sslcommerz/ipn", form, async (req, res) => {
 export const stripeWebhook = [
   express.raw({ type: "application/json", limit: "1mb" }),
   async (req: Request, res: Response) => {
-    let transactionId: string | null;
-    try {
-      transactionId = readStripeWebhook(req.body, req.get("stripe-signature") ?? "");
-    } catch (error) {
-      if (error instanceof Error && error.name.startsWith("Stripe")) throw badRequest("Invalid signature.");
-      throw error;
-    }
+    const transactionId = readStripeWebhook(req.body, req.get("stripe-signature") ?? "");
     if (transactionId) await settle(transactionId);
     res.json({ received: true });
   },

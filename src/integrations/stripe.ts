@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { env } from "../config/env.js";
-import { unavailable } from "../lib/api-error.js";
+import { badRequest, unavailable } from "../lib/api-error.js";
 import type { PaymentGateway } from "./gateway.js";
 
 let client: Stripe | undefined;
@@ -58,7 +58,12 @@ export const stripeGateway: PaymentGateway = {
 /** Returns our transaction ID from a webhook, once Stripe's signature is confirmed. */
 export function readStripeWebhook(body: Buffer, signature: string): string | null {
   if (!env.STRIPE_WEBHOOK_SECRET) throw unavailable("Stripe notifications aren't set up yet.");
-  const event = stripe().webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
+  let event: Stripe.Event;
+  try {
+    event = stripe().webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
+  } catch {
+    throw badRequest("Invalid signature.");
+  }
   return event.type.startsWith("checkout.session.")
     ? (event.data.object as Stripe.Checkout.Session).client_reference_id
     : null;
