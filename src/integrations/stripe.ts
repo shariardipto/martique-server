@@ -16,6 +16,8 @@ export const stripeGateway: PaymentGateway = {
     const back = `${env.SERVER_URL}/api/v1/payments/stripe`;
     const session = await stripe().checkout.sessions.create({
       mode: "payment",
+      // People pay exactly the price they saw. Otherwise Stripe offers its own conversion on some visits.
+      adaptive_pricing: { enabled: false },
       customer_email: payment.buyer.email,
       client_reference_id: payment.transactionId,
       metadata: { transactionId: payment.transactionId, orderNo: order.orderNo },
