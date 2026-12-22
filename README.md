@@ -3,7 +3,7 @@
 The API of Martique, a marketplace for digital products. It decides everything that matters: who may do what, what things cost, whether a payment is real, and who may download a file.
 
 - **Live API:** https://martique-api.vercel.app/api/v1/health
-- **Live site:** https://martique-shop.vercel.app
+- **Live site:** https://themartique.vercel.app
 - **Website code:** https://github.com/shariardipto/martique
 
 ## Key features
