@@ -1,7 +1,8 @@
 import dotenv from "dotenv";
 import { z } from "zod";
 
-dotenv.config({ quiet: true });
+// `vercel env pull` writes the file storage key to .env.local. The rest is in .env.
+dotenv.config({ path: [".env", ".env.local"], quiet: true });
 
 const origin = z.url().transform((value) => new URL(value).origin);
 const secret = z.string().trim().min(1).optional();
