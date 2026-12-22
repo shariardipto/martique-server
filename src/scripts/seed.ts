@@ -204,6 +204,7 @@ async function seed() {
       productId: p._id, name: p.name, slug: p.slug, thumbnail: p.thumbnail, sellerId: p.sellerId, sellerName: p.sellerName, quantity: 1 as const,
       listUsd: p.priceUsd, discountUsd: p.priceUsd - p.finalUsd, finalUsd: p.finalUsd, ...splitSale(p.finalUsd),
       downloadCount: outcome === "paid" ? 1 + Math.floor(random() * 3) : 0,
+      ...(outcome === "paid" && { lastDownloadedAt: new Date(when.getTime() + 4 * 60_000) }),
     }));
     const subtotal = items.reduce((sum, item) => sum + fromUsd(item.listUsd, currency), 0);
     const total = items.reduce((sum, item) => sum + fromUsd(item.finalUsd, currency), 0);
