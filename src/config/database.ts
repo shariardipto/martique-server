@@ -27,4 +27,10 @@ export function inTransaction<T>(work: (session: ClientSession) => Promise<T>): 
   return client.withSession((session) => session.withTransaction(() => work(session)));
 }
 
+/**
+ * The driver never replaces a connection that failed to open, and `connect()` does.
+ * Once connected it returns straight away, so every request can call it.
+ */
+export const openDatabase = () => client.connect().catch(() => client.connect());
+
 export const closeDatabase = () => client.close();
