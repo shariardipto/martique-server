@@ -112,6 +112,8 @@ export interface ProductDoc {
   theme: { hue: number };
   status: ProductStatus;
   rejectionReason?: string;
+  /** The seller is blocked or no longer a seller, so nothing of theirs is on sale. */
+  hidden?: boolean;
   totalSales: number;
   ratingAvg: number;
   ratingCount: number;
