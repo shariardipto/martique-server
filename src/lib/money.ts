@@ -38,3 +38,6 @@ export function priceView(priceUsd: number, finalUsd: number) {
   });
   return { USD: view("USD"), BDT: view("BDT") };
 }
+
+/** One amount in both currencies, for dashboards. */
+export const moneyView = (cents: number) => ({ USD: fromUsd(cents, "USD"), BDT: fromUsd(cents, "BDT") });
