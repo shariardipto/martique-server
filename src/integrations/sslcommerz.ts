@@ -17,6 +17,9 @@ interface Transaction {
   bank_tran_id?: string;
   card_type?: string;
   risk_title?: string;
+  currency?: string;
+  amount?: string;
+  /** Only filled in when the buyer was charged in another currency than taka. */
   currency_type?: string;
   currency_amount?: string;
 }
@@ -68,11 +71,11 @@ export const sslcommerzGateway: PaymentGateway = {
     const response = await fetch(`${HOST}/validator/api/merchantTransIDvalidationAPI.php?${query}`, {
       signal: AbortSignal.timeout(20_000),
     }).catch(() => null);
-    const body = (await response?.json().catch(() => null)) as { element?: Transaction[] } | null;
+    const body = (await response?.json().catch(() => null)) as (Transaction & { element?: Transaction[] }) | null;
     if (!body) throw unavailable("SSLCommerz isn't answering right now. Your payment will be checked again.");
 
-    // One order can have several attempts. A successful one always wins.
-    const attempts = (body.element ?? []).filter((attempt) => attempt.tran_id === payment.transactionId);
+    // A single attempt arrives as the answer itself, several arrive as a list. A successful one always wins.
+    const attempts = (body.element ?? [body]).filter((attempt) => attempt.tran_id === payment.transactionId);
     const paid = attempts.find((attempt) => attempt.status === "VALID" || attempt.status === "VALIDATED");
     const last = paid ?? attempts[0];
     return {
@@ -83,8 +86,8 @@ export const sslcommerzGateway: PaymentGateway = {
           : last?.status === "CANCELLED"
             ? "cancelled"
             : "open",
-      amount: Math.round(Number(last?.currency_amount ?? 0) * 100),
-      currency: last?.currency_type ?? "",
+      amount: Math.round(Number(last?.currency_amount || last?.amount || 0) * 100),
+      currency: last?.currency_type || last?.currency || "",
       result: last?.status ?? "NOT_FOUND",
       ...(last?.bank_tran_id && { reference: last.bank_tran_id }),
       ...(last?.card_type && { method: last.card_type }),
