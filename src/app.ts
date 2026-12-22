@@ -1,9 +1,12 @@
 import cors from "cors";
-import express, { type Express } from "express";
-import helmet from "helmet";
+import express, { type Express, type RequestHandler } from "express";
+import helmetImport, { type HelmetOptions } from "helmet";
 import { db } from "./config/database.js";
 import { env } from "./config/env.js";
 import { errorHandler, unknownRoute } from "./middleware/errors.js";
+
+// Vercel type-checks helmet against its CommonJS typings, which hide the default export.
+const helmet = helmetImport as unknown as (options?: Readonly<HelmetOptions>) => RequestHandler;
 
 export function createApp(): Express {
   const app = express();
