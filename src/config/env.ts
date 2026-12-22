@@ -1,8 +1,8 @@
 import dotenv from "dotenv";
 import { z } from "zod";
 
-// `vercel env pull` writes the file storage key to .env.local. The rest is in .env.
-dotenv.config({ path: [".env", ".env.local"], quiet: true });
+// `vercel env pull` writes the file storage key to .env.local, which wins over .env.
+dotenv.config({ path: [".env.local", ".env"], quiet: true });
 
 const origin = z.url().transform((value) => new URL(value).origin);
 const secret = z.string().trim().min(1).optional();
@@ -16,7 +16,7 @@ const schema = z.object({
   SERVER_URL: origin.default("http://localhost:5000"),
   MONGODB_URI: z.string().trim().regex(/^mongodb(\+srv)?:\/\/\S+$/),
   MONGODB_DB_NAME: z.string().trim().min(1).default("martique"),
-  USD_BDT_RATE: z.coerce.number().min(50).max(500).default(122),
+  USD_BDT_RATE: z.coerce.number().min(50).max(500).default(124.7),
   // Integrations are optional, so the API still starts when one is not set up.
   IMGBB_API_KEY: secret,
   BLOB_READ_WRITE_TOKEN: secret,
