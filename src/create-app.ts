@@ -1,9 +1,10 @@
 import cors from "cors";
 import express, { type Express, type RequestHandler } from "express";
 import helmetImport, { type HelmetOptions } from "helmet";
-import { db } from "./config/database.js";
 import { env } from "./config/env.js";
 import { errorHandler, unknownRoute } from "./middleware/errors.js";
+import { stripeWebhook } from "./modules/payments/payments.routes.js";
+import { api } from "./routes.js";
 
 // Vercel type-checks helmet against its CommonJS typings, which hide the default export.
 const helmet = helmetImport as unknown as (options?: Readonly<HelmetOptions>) => RequestHandler;
@@ -21,16 +22,11 @@ export function createApp(): Express {
       maxAge: 600,
     }),
   );
+  app.post("/api/v1/payments/stripe/webhook", ...stripeWebhook);
   app.use(express.json({ limit: "200kb" }));
 
   app.get("/", (_req, res) => {
     res.json({ name: "Martique API", health: "/api/v1/health" });
-  });
-
-  const api = express.Router();
-  api.get("/health", async (_req, res) => {
-    await db.command({ ping: 1 });
-    res.json({ data: { status: "ok" } });
   });
 
   app.use("/api/v1", api);
