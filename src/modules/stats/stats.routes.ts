@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Document } from "mongodb";
 import { orders, products, reviews, users } from "../../config/database.js";
+import { env } from "../../config/env.js";
 import { moneyView } from "../../lib/money.js";
 import { currentUser, verifyAdmin, verifyBuyer, verifySeller } from "../../middleware/auth.js";
 
@@ -149,21 +150,27 @@ stats.get("/seller", ...verifySeller, async (req, res) => {
         id: String(row._id),
         name: row.name,
         thumbnail: row.thumbnail,
+        slug: row.product[0]?.slug ?? null,
+        hue: row.product[0]?.theme.hue ?? null,
+        onSale: row.product[0]?.status === "approved",
         sales: row.sales,
         net: moneyView(row.net),
       })),
+      // For the preview of a price in the product form.
+      takaPerDollar: env.USD_BDT_RATE,
     },
   });
 });
 
 stats.get("/admin", ...verifyAdmin, async (_req, res) => {
   const { keys, from } = lastYear();
-  const [roles, productCount, pendingProducts, pendingSellers, orderCount, [revenue], monthly, signups, shelves] =
+  const [roles, productCount, pendingProducts, pendingSellers, pendingBadges, orderCount, [revenue], monthly, signups, shelves] =
     await Promise.all([
       users.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]).toArray(),
       products.countDocuments(),
       products.countDocuments({ status: "pending" }),
       users.countDocuments({ "sellerApplication.status": "pending" }),
+      users.countDocuments({ "verification.status": "pending" }),
       orders.countDocuments(),
       orders
         .aggregate([
@@ -187,7 +194,7 @@ stats.get("/admin", ...verifyAdmin, async (_req, res) => {
       products
         .aggregate([
           { $match: { status: { $ne: "archived" } } },
-          { $group: { _id: "$categoryName", count: { $sum: 1 } } },
+          { $group: { _id: "$categoryName", object: { $first: "$object" }, count: { $sum: 1 } } },
           { $sort: { count: -1, _id: 1 } },
         ])
         .toArray(),
@@ -201,12 +208,13 @@ stats.get("/admin", ...verifyAdmin, async (_req, res) => {
       products: productCount,
       pendingProducts,
       pendingSellers,
+      pendingBadges,
       orders: orderCount,
       revenue: moneyView(revenue?.gross ?? 0),
       commission: moneyView(revenue?.commission ?? 0),
       monthly: fill(keys, monthly, (row) => ({ sales: row?.sales ?? 0, revenue: moneyView(row?.revenue ?? 0) })),
       registrations: fill(keys, signups, (row) => ({ users: row?.users ?? 0 })),
-      categories: shelves.map((row) => ({ name: row._id as string, count: row.count as number })),
+      categories: shelves.map((row) => ({ name: row._id as string, object: row.object as string, count: row.count as number })),
     },
   });
 });

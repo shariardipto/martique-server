@@ -105,6 +105,7 @@ downloads.get("/", async (req, res) => {
           slug: "$items.slug",
           thumbnail: "$items.thumbnail",
           sellerName: "$items.sellerName",
+          hue: { $ifNull: ["$product.theme.hue", null] },
           downloadCount: "$items.downloadCount",
           lastDownloadedAt: { $ifNull: ["$items.lastDownloadedAt", null] },
           available: { $eq: [{ $type: "$product.file.storageKey" }, "string"] },
