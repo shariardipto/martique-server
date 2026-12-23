@@ -49,7 +49,9 @@ export async function quote(user: UserDoc, region: Region, input: CheckoutInput)
     ownedProducts(user._id),
     input.coupon ? findCoupon(input.coupon, user._id) : null,
   ]);
-  const lines = found.filter((product) => !owned.has(product._id.toString()));
+  // The newest product in the cart first, as on the cart page.
+  const place = (id: ObjectId) => wanted.findIndex((one) => one.equals(id));
+  const lines = found.filter((product) => !owned.has(product._id.toString())).sort((a, b) => place(b._id) - place(a._id));
   if (!lines.length) {
     if (input.productId && owned.has(input.productId.toString())) {
       throw conflict("You already own this product. Find it in your purchases.", "ALREADY_OWNED");
@@ -82,7 +84,7 @@ export async function quote(user: UserDoc, region: Region, input: CheckoutInput)
   const sum = (pick: (item: (typeof items)[number]) => number) => items.reduce((total, item) => total + pick(item), 0);
   const subtotal = sum((item) => fromUsd(item.listUsd, currency));
   const total = sum((item) => fromUsd(item.finalUsd, currency));
-  return { items, gateway, currency, subtotal, total, discount: subtotal - total, totalUsd: sum((i) => i.finalUsd), coupon };
+  return { items, gateway, currency, subtotal, total, discount: subtotal - total, totalUsd: sum((i) => i.finalUsd), coupon, hues: lines.map((line) => line.theme.hue) };
 }
 
 export const quoteView = (result: Awaited<ReturnType<typeof quote>>) => ({
@@ -92,7 +94,7 @@ export const quoteView = (result: Awaited<ReturnType<typeof quote>>) => ({
   discount: result.discount,
   total: result.total,
   coupon: result.coupon && { code: result.coupon.code, percent: result.coupon.percent },
-  items: result.items.map((item) => ({
+  items: result.items.map((item, index) => ({
     id: item.productId.toString(),
     name: item.name,
     slug: item.slug,
@@ -100,6 +102,7 @@ export const quoteView = (result: Awaited<ReturnType<typeof quote>>) => ({
     sellerName: item.sellerName,
     list: fromUsd(item.listUsd, result.currency),
     final: fromUsd(item.finalUsd, result.currency),
+    hue: result.hues[index],
   })),
 });
 
