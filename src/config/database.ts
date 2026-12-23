@@ -6,6 +6,8 @@ import { env } from "./env.js";
 const client = new MongoClient(env.MONGODB_URI, {
   appName: "martique-api",
   maxPoolSize: 10,
+  // Without this, a connection nobody uses stays open for good, and the free cluster has room for 500.
+  maxIdleTimeMS: process.env.VERCEL ? 5_000 : 60_000,
   serverSelectionTimeoutMS: 8_000,
 });
 
