@@ -17,6 +17,7 @@ vi.mock("../src/integrations/blob.js", async (original) => ({
 
 afterAll(async () => {
   const { closeDatabase, db } = await import("../src/config/database.js");
-  if (db.databaseName === name) await db.dropDatabase();
+  // The app's own login may not drop a database. An empty one disappears by itself.
+  if (db.databaseName === name) await Promise.all((await db.collections()).map((collection) => collection.drop()));
   await closeDatabase();
 });
