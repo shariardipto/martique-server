@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { type Express, type RequestHandler } from "express";
 import helmetImport, { type HelmetOptions } from "helmet";
+import { openDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
 import { errorHandler, unknownRoute } from "./middleware/errors.js";
 import { stripeWebhook } from "./modules/payments/payments.routes.js";
@@ -22,6 +23,10 @@ export function createApp(): Express {
       maxAge: 600,
     }),
   );
+  app.use(async (_req, _res, next) => {
+    await openDatabase();
+    next();
+  });
   app.post("/api/v1/payments/stripe/webhook", ...stripeWebhook);
   app.use(express.json({ limit: "200kb" }));
 

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, openDatabase } from "./config/database.js";
+import { db } from "./config/database.js";
 import { ai } from "./modules/ai/ai.routes.js";
 import { cart, recentlyViewed, shopState, wishlist } from "./modules/cart/cart.routes.js";
 import { adminCategories, categoryRoutes } from "./modules/categories/categories.routes.js";
@@ -15,11 +15,6 @@ import { uploads } from "./modules/uploads/uploads.routes.js";
 import { adminUsers, me } from "./modules/users/users.routes.js";
 
 export const api = Router();
-
-api.use(async (_req, _res, next) => {
-  await openDatabase();
-  next();
-});
 
 api.get("/health", async (_req, res) => {
   await db.command({ ping: 1 });
