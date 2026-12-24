@@ -8,22 +8,11 @@ import { contains, listQuery, paginate } from "../../lib/list.js";
 import { reason } from "../../lib/moderation.js";
 import { currentUser, verifyAdmin, verifyBuyer, verifySeller } from "../../middleware/auth.js";
 import type { ReviewDoc } from "../../types.js";
+import { newest, reviewView } from "./reviews.view.js";
 
 const reviewSchema = z.object({
   rating: z.number().int().min(1, "Choose a rating").max(5),
   comment: z.string().trim().min(10, "Write at least 10 characters").max(800, "Use 800 characters or fewer"),
-});
-
-const reviewView = (review: ReviewDoc) => ({
-  id: review._id.toString(),
-  product: { id: review.productId.toString(), name: review.productName, slug: review.productSlug },
-  buyer: { name: review.buyerName, image: review.buyerImage ?? null },
-  rating: review.rating,
-  comment: review.comment,
-  removed: review.removed,
-  moderationReason: review.moderationReason ?? null,
-  createdAt: review.createdAt,
-  updatedAt: review.updatedAt,
 });
 
 /** Keeps the average on the product, so lists can filter and sort by it quickly. */
@@ -44,7 +33,6 @@ const reviewQuery = listQuery.extend({
   rating: z.coerce.number().int().min(1).max(5).optional().catch(undefined),
   product: objectId.optional().catch(undefined),
 });
-const newest = { createdAt: -1, _id: -1 } as const;
 
 export const publicReviews = Router();
 publicReviews.get("/latest", async (_req, res) => {

@@ -13,6 +13,7 @@ import {
   decideBadge,
   publicStore,
   requestBadge,
+  storeReviews,
   storeSchema,
   verificationSchema,
 } from "./sellers.service.js";
@@ -24,6 +25,9 @@ publicSellers.get("/featured", async (_req, res) => {
 });
 publicSellers.get("/:slug", async (req, res) => {
   res.json({ data: await publicStore(req.params.slug) });
+});
+publicSellers.get("/:slug/reviews", async (req, res) => {
+  res.json(await storeReviews(req.params.slug, listQuery.parse(req.query)));
 });
 
 export const sellerStore = Router();

@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { beforeAll, describe, expect, it } from "vitest";
-import { products, users } from "../src/config/database.js";
+import { products, reviews, users } from "../src/config/database.js";
 import type { UserDoc } from "../src/types.js";
 import { call, makeCategory, makeProduct, makeUser, start, strangerKey, tokenFor } from "./helpers.js";
 
@@ -129,5 +129,25 @@ describe("products", () => {
     expect((await call("get", `/products?q=${encodeURIComponent(".*")}`)).body.data).toHaveLength(0);
     expect((await call("get", "/products?page=-4&limit=99999&min=abc&sort=drop")).status).toBe(200);
     expect((await call("get", "/products?q[$ne]=1")).status).toBe(200);
+  });
+
+  it("shows a shop with its own products and reviews only", async () => {
+    const shop = await makeUser("seller");
+    const [sold, hidden, foreign] = await Promise.all([
+      makeProduct(shop, category),
+      makeProduct(shop, category, { status: "archived" }),
+      makeProduct(other, category),
+    ]);
+    const review = (product: typeof sold, rating: number, removed = false) => ({
+      _id: new ObjectId(), productId: product._id, productName: product.name, productSlug: product.slug, sellerId: product.sellerId,
+      orderId: new ObjectId(), buyerId: new ObjectId(), buyerName: "Rafi", rating, comment: `A comment with ${rating} stars`, removed, createdAt: new Date(), updatedAt: new Date(),
+    });
+    await reviews.insertMany([review(sold, 5), review(sold, 4), review(sold, 1, true), review(hidden, 2), review(foreign, 3)]);
+    const path = `/sellers/${shop.store!.slug}`;
+    expect((await call("get", path)).body.data.kinds).toEqual([{ slug: category.slug, name: category.name, count: 1 }]);
+    const { body } = await call("get", `${path}/reviews`);
+    expect(body.stars).toEqual([0, 0, 0, 1, 1]);
+    expect(body.data.map((one: { rating: number }) => one.rating).sort()).toEqual([4, 5]);
+    expect((await call("get", "/sellers/nobody-here/reviews")).status).toBe(404);
   });
 });

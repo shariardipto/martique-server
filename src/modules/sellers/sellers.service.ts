@@ -1,10 +1,13 @@
 import type { ObjectId } from "mongodb";
 import { z } from "zod";
-import { products, users } from "../../config/database.js";
+import { products, reviews, users } from "../../config/database.js";
 import { conflict, notFound } from "../../lib/api-error.js";
 import { slugify } from "../../lib/ids.js";
+import { paginate, type ListQuery } from "../../lib/list.js";
 import type { Decision } from "../../lib/moderation.js";
 import type { UserDoc } from "../../types.js";
+import { onSale } from "../products/products.service.js";
+import { newest, reviewView } from "../reviews/reviews.view.js";
 
 const optionalLink = z.union([
   z.literal(""),
@@ -123,7 +126,7 @@ export async function creators(match: Record<string, unknown> = {}, limit = 4) {
           localField: "_id",
           foreignField: "sellerId",
           pipeline: [
-            { $match: { status: "approved", hidden: { $ne: true } } },
+            { $match: onSale },
             { $sort: { totalSales: -1, _id: 1 } },
             { $project: { totalSales: 1, ratingAvg: 1, ratingCount: 1, thumbnail: 1, hue: "$theme.hue" } },
           ],
@@ -165,7 +168,30 @@ export async function creators(match: Record<string, unknown> = {}, limit = 4) {
 }
 
 export async function publicStore(slug: string) {
-  const [store] = await creators({ "store.slug": slug }, 1);
+  const [[store], kinds] = await Promise.all([
+    creators({ "store.slug": slug }, 1),
+    products
+      .aggregate([
+        { $match: { sellerSlug: slug, ...onSale } },
+        { $group: { _id: "$categorySlug", name: { $first: "$categoryName" }, count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+        { $project: { _id: 0, slug: "$_id", name: 1, count: 1 } },
+      ])
+      .toArray(),
+  ]);
   if (!store) throw notFound("Store");
-  return store;
+  return { ...store, kinds };
+}
+
+/** What buyers wrote about everything this seller has on sale, and how many of them gave one star, two stars and so on. */
+export async function storeReviews(slug: string, query: ListQuery) {
+  const seller = await users.findOne({ "store.slug": slug, role: "seller", status: "active" }, { projection: { _id: 1 } });
+  if (!seller) throw notFound("Store");
+  const productIds = await products.distinct("_id", { sellerId: seller._id, ...onSale });
+  const filter = { sellerId: seller._id, productId: { $in: productIds }, removed: false };
+  const [page, counts] = await Promise.all([
+    paginate(reviews, filter, newest, query, reviewView),
+    reviews.aggregate<{ _id: number; count: number }>([{ $match: filter }, { $group: { _id: "$rating", count: { $sum: 1 } } }]).toArray(),
+  ]);
+  return { ...page, stars: [1, 2, 3, 4, 5].map((rating) => counts.find(({ _id }) => _id === rating)?.count ?? 0) };
 }
