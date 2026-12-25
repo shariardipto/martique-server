@@ -9,7 +9,7 @@ import { adminOrders, buyerOrders, downloads, sellerSales } from "./modules/orde
 import { adminPayments, paymentCallbacks } from "./modules/payments/payments.routes.js";
 import { adminProducts, publicProducts, sellerProducts } from "./modules/products/products.routes.js";
 import { adminReviews, buyerReviews, publicReviews, sellerReviews } from "./modules/reviews/reviews.routes.js";
-import { adminApplications, adminVerifications, publicSellers, sellerStore } from "./modules/sellers/sellers.routes.js";
+import { adminApplications, adminCreators, adminVerifications, publicSellers, sellerStore } from "./modules/sellers/sellers.routes.js";
 import { stats } from "./modules/stats/stats.routes.js";
 import { uploads } from "./modules/uploads/uploads.routes.js";
 import { adminUsers, me } from "./modules/users/users.routes.js";
@@ -54,6 +54,7 @@ api.use("/seller", sellerStore);
 api.use("/admin/users", adminUsers);
 api.use("/admin/applications", adminApplications);
 api.use("/admin/verifications", adminVerifications);
+api.use("/admin/creators", adminCreators);
 api.use("/admin/products", adminProducts);
 api.use("/admin/categories", adminCategories);
 api.use("/admin/coupons", adminCoupons);

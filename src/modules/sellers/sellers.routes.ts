@@ -8,9 +8,14 @@ import { decisionSchema } from "../../lib/moderation.js";
 import { currentUser, verifyAdmin, verifySeller } from "../../middleware/auth.js";
 import type { UserDoc } from "../../types.js";
 import {
-  creators,
+  choiceSchema,
+  chooseCreators,
+  creatorChoice,
   decideApplication,
   decideBadge,
+  featuredCreators,
+  neighbours,
+  openShops,
   publicStore,
   requestBadge,
   storeReviews,
@@ -20,11 +25,13 @@ import {
 
 export const publicSellers = Router();
 publicSellers.get("/featured", async (_req, res) => {
-  const list = await creators({}, 8);
-  res.json({ data: list.filter((store) => store.productCount > 0).slice(0, 4) });
+  res.json({ data: await featuredCreators() });
 });
 publicSellers.get("/:slug", async (req, res) => {
   res.json({ data: await publicStore(req.params.slug) });
+});
+publicSellers.get("/:slug/neighbours", async (req, res) => {
+  res.json({ data: await neighbours(req.params.slug) });
 });
 publicSellers.get("/:slug/reviews", async (req, res) => {
   res.json(await storeReviews(req.params.slug, listQuery.parse(req.query)));
@@ -91,5 +98,19 @@ adminVerifications.get("/", async (req, res) => {
 });
 adminVerifications.patch("/:userId", async (req, res) => {
   await decideBadge(idParam(req.params.userId, "Request"), decisionSchema.parse(req.body));
+  res.status(204).end();
+});
+
+/** "Featured creators" on the home page. */
+export const adminCreators = Router();
+adminCreators.use(verifyAdmin);
+adminCreators.get("/", async (req, res) => {
+  res.json(await openShops(listQuery.parse(req.query)));
+});
+adminCreators.get("/choice", async (_req, res) => {
+  res.json({ data: await creatorChoice() });
+});
+adminCreators.patch("/choice", async (req, res) => {
+  await chooseCreators(currentUser(req), choiceSchema.parse(req.body));
   res.status(204).end();
 });

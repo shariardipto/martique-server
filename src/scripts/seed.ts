@@ -100,7 +100,7 @@ async function seed() {
       storeName: s.store, storeDescription: s.about, focus: s.focus, status: "approved",
       submittedAt: ago(394 - index * 8), decidedAt: ago(393 - index * 8),
     },
-    store: { slug: slugify(s.store), name: s.store, description: s.about, contactEmail: s.email, verified: s.verified, featured: s.featured },
+    store: { slug: slugify(s.store), name: s.store, description: s.about, contactEmail: s.email, verified: s.verified },
     ...(s.verified || index === 2
       ? { verification: {
           legalName: s.name, country: index % 3 ? "Germany" : "Bangladesh", proofUrl: "https://example.com/portfolio",

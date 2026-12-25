@@ -1,11 +1,11 @@
-import type { ObjectId } from "mongodb";
+import type { Filter, ObjectId } from "mongodb";
 import { z } from "zod";
-import { products, reviews, users } from "../../config/database.js";
+import { products, reviews, settings, users } from "../../config/database.js";
 import { conflict, notFound } from "../../lib/api-error.js";
 import { slugify } from "../../lib/ids.js";
-import { paginate, type ListQuery } from "../../lib/list.js";
+import { contains, paginate, toPage, type ListQuery } from "../../lib/list.js";
 import type { Decision } from "../../lib/moderation.js";
-import type { UserDoc } from "../../types.js";
+import type { CreatorChoice, UserDoc } from "../../types.js";
 import { onSale } from "../products/products.service.js";
 import { newest, reviewView } from "../reviews/reviews.view.js";
 
@@ -115,11 +115,37 @@ export async function decideBadge(userId: ObjectId, input: Decision) {
   if (!matchedCount) throw conflict("This request was already decided. Refresh the page.");
 }
 
-/** Sellers with products on sale, best sellers first. */
-export async function creators(match: Record<string, unknown> = {}, limit = 4) {
+const open = { role: "seller" as const, status: "active" as const, store: { $exists: true } };
+
+export interface Creator {
+  name: string;
+  slug: string;
+  description: string;
+  verified: boolean;
+  image: string | null;
+  productCount: number;
+  totalSales: number;
+  rating: number;
+  ratingCount: number;
+  hue: number;
+  /** Their three best-selling products. */
+  works: { name: string; slug: string; thumbnail: string }[];
+  [more: string]: unknown;
+}
+
+interface Which {
+  match?: Filter<UserDoc>;
+  /** Only shops with something on sale. */
+  selling?: boolean;
+  skip?: number;
+  limit?: number;
+}
+
+/** Open shops, best sellers first. */
+export async function creators({ match = {}, selling, skip = 0, limit = 4 }: Which = {}) {
   return users
-    .aggregate([
-      { $match: { role: "seller", status: "active", store: { $exists: true }, ...match } },
+    .aggregate<Creator>([
+      { $match: { ...match, ...open } },
       {
         $lookup: {
           from: "products",
@@ -128,11 +154,12 @@ export async function creators(match: Record<string, unknown> = {}, limit = 4) {
           pipeline: [
             { $match: onSale },
             { $sort: { totalSales: -1, _id: 1 } },
-            { $project: { totalSales: 1, ratingAvg: 1, ratingCount: 1, thumbnail: 1, hue: "$theme.hue" } },
+            { $project: { _id: 0, name: 1, slug: 1, thumbnail: 1, totalSales: 1, ratingAvg: 1, ratingCount: 1, hue: "$theme.hue" } },
           ],
           as: "items",
         },
       },
+      ...(selling ? [{ $match: { "items.0": { $exists: true } } }] : []),
       {
         $project: {
           _id: 0,
@@ -152,7 +179,9 @@ export async function creators(match: Record<string, unknown> = {}, limit = 4) {
             $sum: { $map: { input: "$items", in: { $multiply: ["$$this.ratingAvg", "$$this.ratingCount"] } } },
           },
           hue: { $ifNull: [{ $first: "$items.hue" }, 195] },
-          thumbnails: { $slice: ["$items.thumbnail", 3] },
+          works: {
+            $map: { input: { $slice: ["$items", 3] }, in: { name: "$$this.name", slug: "$$this.slug", thumbnail: "$$this.thumbnail" } },
+          },
         },
       },
       {
@@ -161,15 +190,87 @@ export async function creators(match: Record<string, unknown> = {}, limit = 4) {
         },
       },
       { $unset: "ratingSum" },
-      { $sort: { totalSales: -1, name: 1 } },
+      { $sort: { totalSales: -1, name: 1, slug: 1 } },
+      { $skip: skip },
       { $limit: limit },
     ])
     .toArray();
 }
 
+/** How many shops the home page has room for. */
+export const PLACES = { auto: 4, manual: 8 };
+
+const bestCreators = () => creators({ selling: true, limit: PLACES.auto });
+
+/** Shops by their address, in the order you ask for them. Closed ones are left out. */
+async function inOrder(slugs: string[], selling?: boolean) {
+  if (!slugs.length) return [];
+  const found = await creators({ match: { "store.slug": { $in: slugs } }, selling, limit: slugs.length });
+  return slugs.flatMap((slug) => found.find((store) => store.slug === slug) ?? []);
+}
+
+/** For the home page. Picked shops that closed, or have nothing on sale, are skipped. Without any left, the best sellers come back. */
+export async function featuredCreators() {
+  const choice = await settings.findOne({ _id: "creators" });
+  const picked = choice?.mode === "manual" ? await inOrder(choice.slugs, true) : [];
+  return picked.length ? picked : bestCreators();
+}
+
+/** Three other shops to walk on to: the featured ones first, then the best sellers. */
+export async function neighbours(slug: string) {
+  const [featured, best] = await Promise.all([featuredCreators(), bestCreators()]);
+  const others = [...featured, ...best].filter((store, index, all) => store.slug !== slug && all.findIndex((other) => other.slug === store.slug) === index);
+  return others.slice(0, 3);
+}
+
+export const choiceSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("auto") }),
+  z.object({
+    mode: z.literal("manual"),
+    slugs: z
+      .array(z.string().trim().min(1).max(80))
+      .min(1, "Pick at least one creator")
+      .max(PLACES.manual, `There's room for ${PLACES.manual} creators`)
+      .refine((slugs) => new Set(slugs).size === slugs.length, "Every creator can be there once"),
+  }),
+]);
+
+/** For the admin page: what is set, who is picked, and who would be there automatically. */
+export async function creatorChoice() {
+  const choice = await settings.findOne({ _id: "creators" });
+  const [picked, best] = await Promise.all([inOrder(choice?.slugs ?? []), bestCreators()]);
+  return {
+    mode: choice?.mode ?? "auto",
+    picked,
+    best,
+    places: PLACES.manual,
+    changedBy: choice?.changedBy ?? null,
+    changedAt: choice?.changedAt ?? null,
+  };
+}
+
+export async function chooseCreators(admin: UserDoc, input: z.infer<typeof choiceSchema>) {
+  if (input.mode === "manual") {
+    const known = await users.countDocuments({ ...open, "store.slug": { $in: input.slugs } });
+    if (known !== input.slugs.length) throw conflict("One of these shops is closed. Refresh the page and pick again.");
+  }
+  const change: Partial<CreatorChoice> = { ...input, changedBy: admin.name, changedAt: new Date() };
+  await settings.updateOne({ _id: "creators" }, { $set: change, ...(input.mode === "auto" && { $setOnInsert: { slugs: [] } }) }, { upsert: true });
+}
+
+/** Every open shop, for the list an admin picks from. */
+export async function openShops(query: ListQuery) {
+  const match: Filter<UserDoc> = query.q ? { "store.name": contains(query.q) } : {};
+  const [list, total] = await Promise.all([
+    creators({ match, skip: (query.page - 1) * query.limit, limit: query.limit }),
+    users.countDocuments({ ...match, ...open }),
+  ]);
+  return toPage(list, total, query);
+}
+
 export async function publicStore(slug: string) {
   const [[store], kinds] = await Promise.all([
-    creators({ "store.slug": slug }, 1),
+    creators({ match: { "store.slug": slug }, limit: 1 }),
     products
       .aggregate([
         { $match: { sellerSlug: slug, ...onSale } },

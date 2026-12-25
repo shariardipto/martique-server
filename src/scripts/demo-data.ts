@@ -13,11 +13,11 @@ export const categoryList = [
 ] satisfies { slug: string; name: string; hue: number; object: ArtKind; description: string }[];
 
 export const sellerList = [
-  { name: "Tasnim Rahman", email: "seller@example.com", store: "Northlight Studio", verified: true, featured: true, about: "Two designers in Dhaka making fast, quiet websites for small teams. We ship an update whenever a customer finds something we missed.", focus: "Website templates and slides" },
-  { name: "Jonas Weber", email: "jonas@example.com", store: "Pebble & Co", verified: true, featured: true, about: "Interface kits with sensible defaults. Every component starts life in a real client project before it reaches the shop.", focus: "UI kits" },
-  { name: "Amara Okafor", email: "amara@example.com", store: "Inkwell Press", verified: false, featured: true, about: "Short books about running a creative business. No filler chapters, and nothing you can't use the same week.", focus: "E-books and presentations" },
-  { name: "Mei Lin", email: "mei@example.com", store: "Fernway", verified: true, featured: true, about: "Illustration and pattern work drawn from long walks. All files are vector, layered and named so you can find things.", focus: "Illustrations and graphics" },
-  { name: "Rafiq Hasan", email: "rafiq@example.com", store: "Tidewater Code", verified: false, featured: false, about: "Tiny libraries without dependencies. If you can't read the whole thing over one coffee, it doesn't get published.", focus: "Source code" },
+  { name: "Tasnim Rahman", email: "seller@example.com", store: "Northlight Studio", verified: true, about: "Two designers in Dhaka making fast, quiet websites for small teams. We ship an update whenever a customer finds something we missed.", focus: "Website templates and slides" },
+  { name: "Jonas Weber", email: "jonas@example.com", store: "Pebble & Co", verified: true, about: "Interface kits with sensible defaults. Every component starts life in a real client project before it reaches the shop.", focus: "UI kits" },
+  { name: "Amara Okafor", email: "amara@example.com", store: "Inkwell Press", verified: false, about: "Short books about running a creative business. No filler chapters, and nothing you can't use the same week.", focus: "E-books and presentations" },
+  { name: "Mei Lin", email: "mei@example.com", store: "Fernway", verified: true, about: "Illustration and pattern work drawn from long walks. All files are vector, layered and named so you can find things.", focus: "Illustrations and graphics" },
+  { name: "Rafiq Hasan", email: "rafiq@example.com", store: "Tidewater Code", verified: false, about: "Tiny libraries without dependencies. If you can't read the whole thing over one coffee, it doesn't get published.", focus: "Source code" },
 ];
 
 export const buyerList = [

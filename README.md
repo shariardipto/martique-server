@@ -117,4 +117,4 @@ All paths start with `/api/v1`. Lists answer with `data` and `meta` (`total`, `p
 | Signed in | `/me`, `/uploads/image` |
 | Buyers | `/cart`, `/wishlist`, `/checkout`, `/orders`, `/downloads`, `/reviews`, `/stats/buyer` |
 | Sellers | `/seller/products`, `/seller/sales`, `/seller/reviews`, `/seller/store`, `/ai/listing`, `/stats/seller` |
-| Admins | `/admin/users`, `/admin/applications`, `/admin/verifications`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/categories`, `/admin/coupons`, `/stats/admin` |
+| Admins | `/admin/users`, `/admin/applications`, `/admin/verifications`, `/admin/creators`, `/admin/products`, `/admin/orders`, `/admin/payments`, `/admin/reviews`, `/admin/categories`, `/admin/coupons`, `/stats/admin` |

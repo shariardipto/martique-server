@@ -46,7 +46,6 @@ export interface UserDoc {
     links?: { website?: string; x?: string; dribbble?: string; github?: string };
     contactEmail?: string;
     verified: boolean;
-    featured?: boolean;
   };
   verification?: {
     legalName: string;
@@ -60,6 +59,17 @@ export interface UserDoc {
   };
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Who is in "Featured creators" on the home page. There's at most one of these. */
+export interface CreatorChoice {
+  _id: "creators";
+  /** `auto`: best sellers first. `manual`: the shops an admin picked. */
+  mode: "auto" | "manual";
+  /** The picked shops, in the order of the home page. They stay here while the mode is `auto`. */
+  slugs: string[];
+  changedBy: string;
+  changedAt: Date;
 }
 
 export interface Coupon {
