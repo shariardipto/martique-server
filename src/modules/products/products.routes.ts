@@ -12,11 +12,15 @@ import type { ProductDoc } from "../../types.js";
 import { createProductSchema, exploreQuery, manageQuery, updateProductSchema } from "./products.schema.js";
 import {
   archiveProduct,
+  chooseProducts,
   createProduct,
   decideProduct,
   explore,
+  featuredProducts,
+  featuredSchema,
   onSale,
   ownProduct,
+  productChoice,
   removeProduct,
   shelf,
   updateProduct,
@@ -29,7 +33,7 @@ publicProducts.get("/", async (req, res) => {
   res.json(await explore(exploreQuery.parse(req.query), regionOf(req)));
 });
 publicProducts.get("/featured", async (_req, res) => {
-  res.json({ data: await shelf({ ratingAvg: -1, ratingCount: -1, _id: 1 }, 6) });
+  res.json({ data: await featuredProducts() });
 });
 publicProducts.get("/trending", async (_req, res) => {
   res.json({ data: await shelf({ totalSales: -1, _id: 1 }, 8, { totalSales: { $gt: 0 } }) });
@@ -94,6 +98,14 @@ adminProducts.get("/", async (req, res) => {
     ...(query.q && { $or: [{ name: contains(query.q) }, { sellerName: contains(query.q) }] }),
   };
   res.json(await paginate(products, filter, { createdAt: -1, _id: -1 }, query, productForStaff));
+});
+/** "Featured products" on the home page. */
+adminProducts.get("/choice", async (_req, res) => {
+  res.json({ data: await productChoice() });
+});
+adminProducts.patch("/choice", async (req, res) => {
+  await chooseProducts(currentUser(req), featuredSchema.parse(req.body));
+  res.status(204).end();
 });
 adminProducts.get("/:id", async (req, res) => {
   res.json({ data: productForStaff(await anyProduct(req.params.id)) });

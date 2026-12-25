@@ -61,12 +61,12 @@ export interface UserDoc {
   updatedAt: Date;
 }
 
-/** Who is in "Featured creators" on the home page. There's at most one of these. */
-export interface CreatorChoice {
-  _id: "creators";
-  /** `auto`: best sellers first. `manual`: the shops an admin picked. */
+/** What is in "Featured products" or "Featured creators" on the home page. There's at most one of each. */
+export interface HomeChoice {
+  _id: "products" | "creators";
+  /** `auto`: the numbers decide. `manual`: what an admin picked. */
   mode: "auto" | "manual";
-  /** The picked shops, in the order of the home page. They stay here while the mode is `auto`. */
+  /** The picked products or shops, in the order of the home page. They stay here while the mode is `auto`. */
   slugs: string[];
   changedBy: string;
   changedAt: Date;

@@ -8,9 +8,9 @@ import { decisionSchema } from "../../lib/moderation.js";
 import { currentUser, verifyAdmin, verifySeller } from "../../middleware/auth.js";
 import type { UserDoc } from "../../types.js";
 import {
-  choiceSchema,
   chooseCreators,
   creatorChoice,
+  creatorSchema,
   decideApplication,
   decideBadge,
   featuredCreators,
@@ -111,6 +111,6 @@ adminCreators.get("/choice", async (_req, res) => {
   res.json({ data: await creatorChoice() });
 });
 adminCreators.patch("/choice", async (req, res) => {
-  await chooseCreators(currentUser(req), choiceSchema.parse(req.body));
+  await chooseCreators(currentUser(req), creatorSchema.parse(req.body));
   res.status(204).end();
 });

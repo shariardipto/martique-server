@@ -1,5 +1,5 @@
 import { ObjectId, type Filter, type Sort } from "mongodb";
-import { products } from "../../config/database.js";
+import { products, settings } from "../../config/database.js";
 import { deleteFile, inspectUpload } from "../../integrations/blob.js";
 import { badRequest, conflict, notFound } from "../../lib/api-error.js";
 import { slugify } from "../../lib/ids.js";
@@ -8,6 +8,7 @@ import type { Decision } from "../../lib/moderation.js";
 import { currencyFor, filterToUsd } from "../../lib/money.js";
 import type { ProductDoc, Region, UserDoc } from "../../types.js";
 import { activeCategory } from "../categories/categories.service.js";
+import { choiceSchema, choiceView, chosen, inOrder, saveChoice, type ChoiceInput } from "../home/choice.js";
 import type { CreateProduct, ExploreQuery, UpdateProduct } from "./products.schema.js";
 import { productCard, productForStaff } from "./products.views.js";
 
@@ -56,6 +57,27 @@ export function explore(query: ExploreQuery, region: Region) {
 export async function shelf(sort: Sort, limit: number, filter: Filter<ProductDoc> = {}) {
   const docs = await products.find({ ...onSale, ...filter }).sort(sort).limit(limit).toArray();
   return docs.map(productCard);
+}
+
+/** How many products the two belts of the home page carry. */
+const BELTS = 6;
+const bestRated = () => shelf({ ratingAvg: -1, ratingCount: -1, _id: 1 }, BELTS);
+const bySlug = async (slugs: string[], filter: Filter<ProductDoc> = {}) => inOrder(slugs, await products.find({ ...filter, slug: { $in: slugs } }).toArray());
+
+/** For the home page. Picked products that left the shop are skipped. */
+export const featuredProducts = () => chosen("products", async (slugs) => (await bySlug(slugs, onSale)).map(productCard), bestRated);
+
+export const featuredSchema = choiceSchema("product", BELTS);
+/** An admin also sees picked products that aren't on sale now, like one that waits for a check after a change. */
+export const productChoice = () =>
+  choiceView("products", BELTS, async (slugs) => (await bySlug(slugs)).map((product) => ({ ...productCard(product), onSale: product.status === "approved" && !product.hidden })), bestRated);
+
+export async function chooseProducts(admin: UserDoc, input: ChoiceInput) {
+  if (input.mode === "manual") {
+    const known = await products.countDocuments({ slug: { $in: input.slugs } });
+    if (known !== input.slugs.length) throw conflict("One of these products is gone. Refresh the page and pick again.");
+  }
+  await saveChoice("products", admin, input);
 }
 
 async function freeSlug(name: string) {
@@ -174,6 +196,8 @@ export async function removeProduct(product: ProductDoc): Promise<"archived" | "
   const { deletedCount } = await products.deleteOne({ _id: product._id, totalSales: 0 });
   if (deletedCount) {
     await deleteFile(product.file.storageKey).catch(() => undefined);
+    // Another product may get this address one day. It isn't picked because of that.
+    await settings.updateOne({ _id: "products" }, { $pull: { slugs: product.slug } });
     return "deleted";
   }
   await archiveProduct(product._id);
