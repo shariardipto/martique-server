@@ -4,17 +4,17 @@ import { categories, closeDatabase, db, orders, payments, products, reviews, ses
 import { env } from "../config/env.js";
 import { createIndexes } from "../config/indexes.js";
 import { deleteFile, storeFile } from "../integrations/blob.js";
-import { uploadImage } from "../integrations/imgbb.js";
 import { slugify } from "../lib/ids.js";
 import { fromUsd, splitSale } from "../lib/money.js";
 import type { CategoryDoc, OrderDoc, PaymentDoc, ProductDoc, ReviewDoc, Role, UserDoc } from "../types.js";
-import { drawSvg, toPng } from "./art.js";
-import { buyerList, categoryList, productList, reviewList, sellerList } from "./demo-data.js";
-import { buildFile, describe } from "./demo-files.js";
+import { buyerList, categoryList, sellerList } from "./demo-data.js";
+import { describe, getFile } from "./demo-files.js";
+import { pictureList } from "./demo-pictures.js";
+import { productList } from "./demo-products.js";
 
 /**
- * Fills the shop with sample data. Every record has a fixed ID and `demo: true`,
- * so running it again changes nothing else, and `--clear` removes only this data.
+ * Fills the shop with real, openly licensed products and sample orders. Every record has a
+ * fixed ID and `demo: true`, so running it again changes nothing else, and `--clear` removes only this data.
  */
 const accounts = db.collection("account");
 const { ADMIN_EMAIL, ADMIN_PASSWORD, DEMO_PASSWORD } = process.env;
@@ -132,64 +132,58 @@ async function seed() {
   await setPassword(admin._id, ADMIN_PASSWORD);
   await Promise.all([...sellers, ...buyers].map((user) => setPassword(user._id, DEMO_PASSWORD)));
 
-  // Products. Pictures and files are kept from the last run unless --files is given.
-  const known = new Map((await products.find({ demo: true } as Document).toArray()).map((p) => [p._id.toString(), p]));
+  // Products. Files are kept from the last run unless --files is given.
+  const old = await products.find({ demo: true } as Document).toArray();
+  const known = new Map(old.map((p) => [p._id.toString(), p]));
   const productDocs: ProductDoc[] = [];
   const makeProduct = async (index: number) => {
     const item = productList[index]!;
     const category = categoryDocs[item.category]!;
-    const kind = categoryList[item.category]!.object;
     const seller = sellers[item.seller]!;
     const _id = id(`product:${item.name}`);
-    const before = process.argv.includes("--files") ? undefined : known.get(_id.toString());
-    let pictures = before && [before.thumbnail, ...before.previews];
-    let file = before?.file;
-    if (!pictures) {
-      pictures = [];
-      for (const view of [0, 1, 2] as const) {
-        pictures.push(await uploadImage(await toPng(drawSvg(kind, item.name, item.hue, index, view))));
-      }
-    }
+    let file = process.argv.includes("--files") ? undefined : known.get(_id.toString())?.file;
     if (!file) {
-      const { type, body } = await buildFile(item, kind, index);
-      const fileName = `${slugify(item.name)}.${type}`;
+      const type = item.source.kind === "epub" ? "epub" : "zip";
+      const fileName = `${slugify(item.version ? `${item.name} ${item.version}` : item.name)}.${type}`;
       const storageKey = `products/${seller._id}/sample/${fileName}`;
+      const body = await getFile(item);
       await storeFile(storageKey, body);
       file = { storageKey, fileName, type: type.toUpperCase(), size: body.length };
     }
+    const [thumbnail, ...previews] = pictureList[item.key]!;
     const created = item.status ? ago(index % 5) : ago(370 - ((index * 53) % 350));
     productDocs[index] = {
-      _id, name: item.name, slug: slugify(item.name), shortDescription: item.short, description: describe(item, kind),
+      _id, name: item.name, slug: slugify(item.name), shortDescription: item.short, description: describe(item),
       sellerId: seller._id, sellerName: seller.store!.name, sellerSlug: seller.store!.slug,
-      categoryId: category._id, categoryName: category.name, categorySlug: category.slug, object: kind,
+      categoryId: category._id, categoryName: category.name, categorySlug: category.slug, object: category.object,
       tags: item.tags, software: item.software,
       priceUsd: item.price, discountUsd: item.sale ?? null, finalUsd: item.sale ?? item.price,
-      thumbnail: pictures[0]!, previews: pictures.slice(1), file, theme: { hue: item.hue },
+      thumbnail: thumbnail!, previews: previews.length ? previews : [thumbnail!], ...(item.demoUrl && { demoUrl: item.demoUrl }), file, theme: { hue: item.hue },
       status: item.status ?? "approved", ...(item.reason && { rejectionReason: item.reason }),
       totalSales: 0, ratingAvg: 0, ratingCount: 0,
-      updates: [
-        { version: "1.0", note: "First release", date: created },
-        ...(item.update ? [{ version: "1.1", note: item.update, date: ago(6 + index) }] : []),
-      ],
-      createdAt: created, updatedAt: item.update ? ago(6 + index) : created,
+      updates: [{ version: item.version ?? "1.0", note: item.version ? "The original release, unchanged" : "First release", date: created }],
+      createdAt: created, updatedAt: created,
     };
     process.stdout.write(".");
   };
   const waiting = productList.map((_, index) => index);
-  await Promise.all(Array.from({ length: 5 }, async () => {
+  await Promise.all(Array.from({ length: 4 }, async () => {
     for (let index = waiting.shift(); index !== undefined; index = waiting.shift()) await makeProduct(index);
   }));
 
   // A year of orders that grows month by month. Nobody buys the same product twice.
+  // The first buyer is the account people try the shop with, so there has to be plenty left for them to buy.
   const owned = new Set<string>();
+  const shelf = new Map<UserDoc, number>();
+  const hasRoom = (buyer: UserDoc) => (shelf.get(buyer) ?? 0) < (buyer === buyers[0] ? 8 : 18);
   const orderDocs: OrderDoc[] = [];
   const paymentDocs: PaymentDoc[] = [];
   const reviewDocs: ReviewDoc[] = [];
-  const comments = reviewList.map((list) => [...list]);
+  const comments = new Map(productList.map((item) => [slugify(item.name), [...(item.reviews ?? [])]]));
   for (let n = 0; n < 130; n++) {
     const daysAgo = 360 * (1 - Math.sqrt((n + random()) / 130)) + 0.2;
     const when = ago(daysAgo);
-    const choices = buyers.filter((buyer) => buyer.createdAt < when);
+    const choices = buyers.filter((buyer) => buyer.createdAt < when && hasRoom(buyer));
     const buyer = choices[Math.floor(random() ** (n % 3 ? 1 : 2) * choices.length)];
     if (!buyer) continue;
     const available = productDocs
@@ -224,11 +218,11 @@ async function seed() {
       validation: { result: outcome === "paid" ? "SAMPLE" : outcome.toUpperCase() }, validatedAt: when, createdAt: when,
     });
     if (outcome !== "paid") continue;
+    shelf.set(buyer, (shelf.get(buyer) ?? 0) + picked.length);
     for (const product of picked) {
       owned.add(`${buyer._id}${product._id}`);
       product.totalSales++;
-      const kind = categoryDocs.findIndex((category) => category._id.equals(product.categoryId));
-      const comment = random() < 0.5 ? comments[kind]!.shift() : undefined;
+      const comment = random() < 0.5 ? comments.get(product.slug)!.shift() : undefined;
       if (!comment) continue;
       const written = new Date(Math.min(when.getTime() + (2 + random() * 6) * DAY, now - 3_600_000));
       reviewDocs.push({
@@ -250,7 +244,17 @@ async function seed() {
   await Promise.all([save(orders, orderDocs), save(payments, paymentDocs)]);
   await reviews.deleteMany({ demo: true } as Document);
   await save(reviews, reviewDocs);
-  console.info(`\n${productDocs.length} products, ${orderDocs.length} orders, ${reviewDocs.length} reviews, ${sellers.length} sellers, ${buyers.length} buyers.`);
+
+  // Last, whatever an older version of this sample left behind. The shop is never empty in between.
+  const outdated = (docs: { _id: ObjectId }[]) => ({ demo: true, _id: { $nin: docs.map((doc) => doc._id) } }) as Document;
+  const gone = old.filter((p) => !productDocs.some((doc) => doc._id.equals(p._id)));
+  const goneIds = gone.map((p) => p._id);
+  await Promise.all([products, orders, payments].map((c, index) => (c as unknown as Collection).deleteMany(outdated([productDocs, orderDocs, paymentDocs][index]!))));
+  const lists = { cart: { productId: { $in: goneIds } }, wishlist: { productId: { $in: goneIds } }, recentlyViewed: { $in: goneIds } };
+  await (users as unknown as Collection).updateMany({}, { $pull: lists } as Document);
+  const kept = new Set(productDocs.map((p) => p.file.storageKey));
+  await Promise.all(old.filter((p) => !kept.has(p.file.storageKey)).map(({ file }) => deleteFile(file.storageKey)));
+  console.info(`\n${productDocs.length} products, ${orderDocs.length} orders, ${reviewDocs.length} reviews, ${sellers.length} sellers, ${buyers.length} buyers. ${gone.length} outdated products removed.`);
 }
 
 await (process.argv.includes("--clear") ? clear() : seed()).finally(closeDatabase);
