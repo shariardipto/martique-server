@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { products } from "../src/config/database.js";
+import { db, products } from "../src/config/database.js";
 import type { ProductDoc, UserDoc } from "../src/types.js";
 import { call, makeCategory, makeProduct, makeUser, start } from "./helpers.js";
 
@@ -81,6 +81,17 @@ describe("featured products", () => {
     await products.insertOne(gone);
     expect(await onHome()).toEqual([rated[1]!.slug]);
     expect(slugs((await choice()).picked)).toEqual([rated[1]!.slug]);
+  });
+
+  it("keeps the picks on the products, without a collection of its own", async () => {
+    await choose({ mode: "manual", slugs: slugs([rated[2]!, rated[0]!]) });
+    const noted = await products.find({ featured: { $exists: true } }).sort({ "featured.place": 1 }).toArray();
+    expect(noted.map(({ slug, featured }) => [slug, featured!.place, featured!.on])).toEqual([[rated[2]!.slug, 0, true], [rated[0]!.slug, 1, true]]);
+    // The date that visitors see on a product is about the product, not about the home page.
+    expect(noted[0]!.updatedAt).toEqual(rated[2]!.updatedAt);
+    expect((await db.listCollections().toArray()).map(({ name }) => name).sort()).toEqual(["categories", "orders", "payments", "products", "reviews", "users"]);
+    const pages = await Promise.all([call("get", `/products/${rated[2]!.slug}`), call("get", "/products"), call("get", "/seller/products", seller)]);
+    expect(JSON.stringify(pages.map(({ body }) => body))).not.toContain(admin.name);
   });
 
   it("never gives away where the file is", async () => {

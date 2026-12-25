@@ -57,19 +57,19 @@ export interface UserDoc {
     submittedAt: Date;
     decidedAt?: Date;
   };
+  featured?: Featured;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** What is in "Featured products" or "Featured creators" on the home page. There's at most one of each. */
-export interface HomeChoice {
-  _id: "products" | "creators";
-  /** `auto`: the numbers decide. `manual`: what an admin picked. */
-  mode: "auto" | "manual";
-  /** The picked products or shops, in the order of the home page. They stay here while the mode is `auto`. */
-  slugs: string[];
-  changedBy: string;
-  changedAt: Date;
+/** An admin picked this product, or this seller's shop, for the home page. */
+export interface Featured {
+  /** Its place in the row, from 0. */
+  place: number;
+  /** `false`: the row is automatic at the moment, and this pick waits for the next time. */
+  on: boolean;
+  by: string;
+  at: Date;
 }
 
 export interface Coupon {
@@ -124,6 +124,7 @@ export interface ProductDoc {
   rejectionReason?: string;
   /** The seller is blocked or no longer a seller, so nothing of theirs is on sale. */
   hidden?: boolean;
+  featured?: Featured;
   totalSales: number;
   ratingAvg: number;
   ratingCount: number;

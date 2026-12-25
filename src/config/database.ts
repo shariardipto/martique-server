@@ -1,6 +1,6 @@
 import { attachDatabasePool } from "@vercel/functions";
 import { MongoClient, type ClientSession, type Collection, type Db } from "mongodb";
-import type { CategoryDoc, HomeChoice, OrderDoc, PaymentDoc, ProductDoc, ReviewDoc, UserDoc } from "../types.js";
+import type { CategoryDoc, OrderDoc, PaymentDoc, ProductDoc, ReviewDoc, UserDoc } from "../types.js";
 import { env } from "./env.js";
 
 const client = new MongoClient(env.MONGODB_URI, {
@@ -23,7 +23,6 @@ export const products: Collection<ProductDoc> = db.collection("products");
 export const orders: Collection<OrderDoc> = db.collection("orders");
 export const payments: Collection<PaymentDoc> = db.collection("payments");
 export const reviews: Collection<ReviewDoc> = db.collection("reviews");
-export const settings: Collection<HomeChoice> = db.collection("settings");
 
 /** Runs `work` in one transaction: either every write happens or none do. */
 export function inTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {

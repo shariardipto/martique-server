@@ -1,5 +1,5 @@
 import { ObjectId, type Filter, type Sort } from "mongodb";
-import { products, settings } from "../../config/database.js";
+import { products } from "../../config/database.js";
 import { deleteFile, inspectUpload } from "../../integrations/blob.js";
 import { badRequest, conflict, notFound } from "../../lib/api-error.js";
 import { slugify } from "../../lib/ids.js";
@@ -196,8 +196,6 @@ export async function removeProduct(product: ProductDoc): Promise<"archived" | "
   const { deletedCount } = await products.deleteOne({ _id: product._id, totalSales: 0 });
   if (deletedCount) {
     await deleteFile(product.file.storageKey).catch(() => undefined);
-    // Another product may get this address one day. It isn't picked because of that.
-    await settings.updateOne({ _id: "products" }, { $pull: { slugs: product.slug } });
     return "deleted";
   }
   await archiveProduct(product._id);

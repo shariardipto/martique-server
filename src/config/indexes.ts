@@ -8,6 +8,7 @@ export async function createIndexes() {
     { key: { role: 1, status: 1 } },
     { key: { "sellerApplication.status": 1, "sellerApplication.submittedAt": -1 } },
     { key: { createdAt: -1 } },
+    { key: { "featured.place": 1 }, sparse: true },
   ]);
   await categories.createIndexes([
     { key: { slug: 1 }, unique: true },
@@ -21,6 +22,7 @@ export async function createIndexes() {
     { key: { status: 1, totalSales: -1 } },
     { key: { status: 1, categorySlug: 1, finalUsd: 1 } },
     { key: { sellerId: 1, status: 1 } },
+    { key: { "featured.place": 1 }, sparse: true },
   ]);
   await orders.createIndexes([
     { key: { orderNo: 1 }, unique: true },

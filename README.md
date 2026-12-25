@@ -59,9 +59,9 @@ No route lets anyone, including an admin, mark an order as paid.
 
 | Collection | Also holds |
 | --- | --- |
-| `users` | Cart, wishlist, seller application, store and verification |
+| `users` | Cart, wishlist, seller application, store, verification and place among the featured creators |
 | `categories` | Colour, 3D object and coupons |
-| `products` | Private storage key, version history, rating and sales totals |
+| `products` | Private storage key, version history, rating, sales totals and place among the featured products |
 | `orders` | A copy of each item with price, 10% commission and 90% earnings |
 | `payments` | Gateway result. Never card details |
 | `reviews` | One per buyer and product, enforced by a unique index |
