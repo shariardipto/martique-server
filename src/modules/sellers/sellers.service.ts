@@ -3,12 +3,12 @@ import { z } from "zod";
 import { products, reviews, users } from "../../config/database.js";
 import { conflict, notFound } from "../../lib/api-error.js";
 import { slugify } from "../../lib/ids.js";
-import { contains, paginate, toPage, type ListQuery } from "../../lib/list.js";
+import { contains, toPage, type ListQuery } from "../../lib/list.js";
 import type { Decision } from "../../lib/moderation.js";
 import type { UserDoc } from "../../types.js";
 import { choiceSchema, choiceView, chosen, inOrder, saveChoice, type ChoiceInput } from "../home/choice.js";
 import { onSale } from "../products/products.service.js";
-import { newest, reviewView } from "../reviews/reviews.view.js";
+import { reviewPage } from "../reviews/reviews.view.js";
 
 const optionalLink = z.union([
   z.literal(""),
@@ -261,7 +261,7 @@ export async function storeReviews(slug: string, query: ListQuery) {
   const productIds = await products.distinct("_id", { sellerId: seller._id, ...onSale });
   const filter = { sellerId: seller._id, productId: { $in: productIds }, removed: false };
   const [page, counts] = await Promise.all([
-    paginate(reviews, filter, newest, query, reviewView),
+    reviewPage(filter, query),
     reviews.aggregate<{ _id: number; count: number }>([{ $match: filter }, { $group: { _id: "$rating", count: { $sum: 1 } } }]).toArray(),
   ]);
   return { ...page, stars: [1, 2, 3, 4, 5].map((rating) => counts.find(({ _id }) => _id === rating)?.count ?? 0) };

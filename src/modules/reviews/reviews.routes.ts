@@ -4,11 +4,11 @@ import { z } from "zod";
 import { orders, products, reviews } from "../../config/database.js";
 import { conflict, forbidden, notFound } from "../../lib/api-error.js";
 import { idParam, objectId } from "../../lib/ids.js";
-import { contains, listQuery, paginate } from "../../lib/list.js";
+import { contains, listQuery } from "../../lib/list.js";
 import { reason } from "../../lib/moderation.js";
 import { currentUser, verifyAdmin, verifyBuyer, verifySeller } from "../../middleware/auth.js";
 import type { ReviewDoc } from "../../types.js";
-import { newest, reviewView } from "./reviews.view.js";
+import { newest, reviewPage, reviewView, reviewViews } from "./reviews.view.js";
 
 const reviewSchema = z.object({
   rating: z.number().int().min(1, "Choose a rating").max(5),
@@ -37,11 +37,11 @@ const reviewQuery = listQuery.extend({
 export const publicReviews = Router();
 publicReviews.get("/latest", async (_req, res) => {
   const docs = await reviews.find({ removed: false, rating: { $gte: 4 } }).sort(newest).limit(6).toArray();
-  res.json({ data: docs.map(reviewView) });
+  res.json({ data: await reviewViews(docs) });
 });
 publicReviews.get("/product/:productId", async (req, res) => {
   const productId = idParam(req.params.productId, "Product");
-  res.json(await paginate(reviews, { productId, removed: false }, newest, reviewQuery.parse(req.query), reviewView));
+  res.json(await reviewPage({ productId, removed: false }, reviewQuery.parse(req.query)));
 });
 
 export const buyerReviews = Router();
@@ -49,7 +49,7 @@ buyerReviews.use(verifyBuyer);
 
 buyerReviews.get("/mine", async (req, res) => {
   const filter = { buyerId: currentUser(req)._id };
-  res.json(await paginate(reviews, filter, newest, reviewQuery.parse(req.query), reviewView));
+  res.json(await reviewPage(filter, reviewQuery.parse(req.query)));
 });
 
 /** Bought, but not reviewed yet. */
@@ -146,7 +146,7 @@ sellerReviews.get("/", async (req, res) => {
     ...(query.rating && { rating: query.rating }),
     ...(query.product && { productId: query.product }),
   };
-  res.json(await paginate(reviews, filter, newest, query, reviewView));
+  res.json(await reviewPage(filter, query));
 });
 
 export const adminReviews = Router();
@@ -159,7 +159,7 @@ adminReviews.get("/", async (req, res) => {
       $or: [{ productName: contains(query.q) }, { buyerName: contains(query.q) }, { comment: contains(query.q) }],
     }),
   };
-  res.json(await paginate(reviews, filter, newest, query, reviewView));
+  res.json(await reviewPage(filter, query));
 });
 adminReviews.delete("/:id", async (req, res) => {
   const body = z.object({ reason }).parse(req.body);
