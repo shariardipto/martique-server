@@ -46,7 +46,7 @@ whether a payment is real, and who may download a file.
 
 ## Screenshots
 
-What the API makes possible on the website. Every name in them comes from the sample data.
+What the API makes possible on the website. The products are real open work, and the people, orders and reviews are sample data.
 
 <table>
   <tr>
@@ -64,7 +64,7 @@ What the API makes possible on the website. Every name in them comes from the sa
 | Security | `jose`, `helmet`, `cors`, `express-rate-limit` |
 | Payments | `stripe`, and the SSLCommerz API over `fetch` |
 | Files and hosting | `@vercel/blob`, `@vercel/functions` |
-| Development | `tsx`, `vitest`, `supertest`, `eslint`, `sharp` (draws the sample pictures) |
+| Development | `tsx`, `vitest`, `supertest`, `eslint` |
 
 ## How it fits together
 
@@ -206,7 +206,11 @@ npm run db:seed
 npm run dev
 ```
 
-`db:setup` creates the indexes. `db:seed` creates the admin account from `.env` and a sample shop, so it needs the storage and picture keys too. `npm run db:seed -- --clear` removes the sample shop again.
+`db:setup` creates the indexes. `db:seed` creates the admin account from `.env` and a demo shop, so it needs the storage key too. The first run downloads about 200 MB. `npm run db:seed -- --clear` removes the demo shop again.
+
+### What's in the demo shop
+
+The products are real, openly licensed work, downloaded from where their authors publish them: website templates, dashboards, code and e-books under the MIT licence, and museum art and drawings under CC0. Each listing names the author, the licence and the free original. The shops, buyers, orders and reviews are made up. The full list is in [`demo-products.ts`](src/scripts/demo-products.ts).
 
 | Name | Needed for | What it is |
 | --- | --- | --- |
@@ -283,7 +287,7 @@ src/
 ├── modules/         One folder per topic: products, checkout, payments, orders …
 ├── integrations/    Stripe, SSLCommerz, Vercel Blob, imgbb, OpenRouter
 ├── lib/             Money, lists, IDs and region
-└── scripts/         Database setup and sample shop
+└── scripts/         Database setup and demo shop
 tests/               52 tests, grouped by topic
 ```
 
