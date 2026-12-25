@@ -91,6 +91,11 @@ flowchart LR
     modules --> blob
     modules --> img
     modules --> ai
+
+    %% An empty corner, so GitHub's zoom buttons cover nothing
+    modules ~~~ corner
+    corner["&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;<br/>&nbsp;"]:::free
+    classDef free fill:none,stroke:none
 ```
 
 ## How login is verified
@@ -98,6 +103,7 @@ flowchart LR
 Better Auth runs on the website, and this API never sees a password. It checks a signed token instead.
 
 ```mermaid
+%%{init: {"sequence": {"diagramMarginY": 40, "bottomMarginAdj": 80}}}%%
 sequenceDiagram
     autonumber
     participant B as Browser
@@ -129,6 +135,7 @@ The code is in [`src/middleware/auth.ts`](src/middleware/auth.ts), and [`tests/a
 ## How a payment is verified
 
 ```mermaid
+%%{init: {"sequence": {"diagramMarginY": 40, "bottomMarginAdj": 80}}}%%
 sequenceDiagram
     autonumber
     participant B as Buyer
